@@ -47,8 +47,13 @@ status() {
 	echo
 	# The driver's status, as the battery icon shows it: the current lags.
 	bat_status=$(cat "$battery/status" 2>/dev/null)
+	# The PW1's yoshi_battery has no status: charging on means charging.
+	[ "$method" = aplite ] && [ "$charging_enabled" = 1 ] && bat_status=Charging
 	if [ "$plugged" = 0 ]; then
 		echo "Battery $capacity%, not plugged in, using $(watts) W."
+	elif [ "$charging_enabled" = 0 ] && [ "$method" = aplite ]; then
+		# Its charger can't power the reader without charging.
+		echo "Battery $capacity%, plugged in, not charging: the battery powers the reader until $RESUME%."
 	elif [ "$charging_enabled" = 0 ]; then
 		echo "Battery $capacity%, plugged in, holding: the charger powers the reader."
 	elif [ "$bat_status" = Full ]; then
@@ -142,7 +147,8 @@ diagnose)
 	else
 		echo "This reader isn't supported yet."
 	fi
-	grep -E '^(Power chip|Battery|Charger): ' "$USER_DIR/diagnostics.log"
+	# -e, not -E: the PW1's BusyBox 1.17 grep has no -E.
+	grep -e '^Power chip: ' -e '^Battery: ' -e '^Charger: ' "$USER_DIR/diagnostics.log"
 	echo "Report saved as ${USER_DIR##*/}/diagnostics.log on the USB drive."
 	echo "Connect the reader to a computer to copy it."
 	;;

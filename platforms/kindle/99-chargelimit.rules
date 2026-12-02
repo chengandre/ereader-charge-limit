@@ -6,3 +6,7 @@ SUBSYSTEM=="power_supply", ACTION=="change", RUN+="/var/local/chargelimit/launch
 # boot, before upstart starts the daemon.
 SUBSYSTEM=="platform", KERNEL=="max77696-charger.0", ACTION=="add", RUN+="/var/local/chargelimit/launch.sh check"
 SUBSYSTEM=="platform", KERNEL=="max77696-charger.0", ACTION=="remove", RUN+="/var/local/chargelimit/launch.sh check"
+# So does the MC13892's aplite_charger (Kindle Paperwhite 1st gen), which
+# has no power_supply at all.
+SUBSYSTEM=="platform", KERNEL=="aplite_charger.0", ACTION=="add", RUN+="/var/local/chargelimit/launch.sh check"
+SUBSYSTEM=="platform", KERNEL=="aplite_charger.0", ACTION=="remove", RUN+="/var/local/chargelimit/launch.sh check"

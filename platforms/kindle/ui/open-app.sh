@@ -11,9 +11,11 @@ running() {
 	[ -n "$(pgrep -f "mesquite -l $APP_ID")" ]
 }
 
-# The bridge's token (see bridge.sh), made once.
+# The bridge's token (see bridge.sh), made once. dd, not head -c: head -c
+# reads nothing on the PW1's BusyBox 1.17, and the md5 of nothing would be
+# the same token on every PW1.
 if [ ! -s "$UI/token" ]; then
-	head -c 16 /dev/urandom | md5sum | cut -c1-32 > "$UI/token"
+	dd if=/dev/urandom bs=16 count=1 2>/dev/null | md5sum | cut -c1-32 > "$UI/token"
 	cat > "$UI/app/bridge.js" <<EOF
 var BRIDGE = "http://127.0.0.1:$BRIDGE_PORT/";
 var TOKEN = "$(cat "$UI/token")";

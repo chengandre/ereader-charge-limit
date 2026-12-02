@@ -30,17 +30,23 @@ activity() {
 }
 
 # launch.sh sends USR1 to ask for a check now: it ends the nap, and one that
-# arrives during a check skips the next nap.
+# arrives during a check skips the next nap. The check after a poke runs
+# again 5 s later: a driver can switch charging back on just after the plug
+# event (the PW1's aplite_charger sets the charge current after its "add").
 poked=
 trap 'poked=1' USR1
 nap() {
 	if [ -n "$poked" ]; then
 		poked=
+		again=1
 		return
 	fi
-	sleep "$POLL" &
+	if [ -n "$again" ]; then t=5; else t=$POLL; fi
+	again=
+	sleep "$t" &
 	wait $!
 	kill $! 2>/dev/null
+	[ -n "$poked" ] && again=1
 	poked=
 }
 
@@ -218,12 +224,21 @@ while :; do
 	fi
 
 	# While charging towards LIMIT, a wake alarm brings a sleeping reader back
-	# to check. Each wake-up clears it; set only when none is pending, to
-	# leave the system's own alone.
-	if [ "$WAKE_WHILE_CHARGING" = 1 ] && [ -n "$limiting" ] && [ "$plugged" = 1 ] &&
-	   [ "$want" = 1 ] && [ -z "$(cat "$WAKEALARM" 2>/dev/null)" ]; then
-		if (echo "+$WAKE_INTERVAL" > "$WAKEALARM") 2>/dev/null; then
-			log "wake alarm set for +$WAKE_INTERVAL s (battery ${cap}%)"
+	# to check. On the PW1 (aplite) the battery powers a plugged-in reader
+	# while charging is off, so one also wakes it every 10 min then, to
+	# resume at RESUME rather than drain on the charger. Each wake-up clears
+	# it; set only when none is pending, to leave the system's own alone.
+	wake=
+	if [ -n "$limiting" ] && [ "$plugged" = 1 ]; then
+		if [ "$want" = 1 ] && [ "$WAKE_WHILE_CHARGING" = 1 ]; then
+			wake=$WAKE_INTERVAL
+		elif [ "$want" = 0 ] && [ "$method" = aplite ]; then
+			wake=600
+		fi
+	fi
+	if [ -n "$wake" ] && [ -z "$(cat "$WAKEALARM" 2>/dev/null)" ]; then
+		if (echo "+$wake" > "$WAKEALARM") 2>/dev/null; then
+			log "wake alarm set for +$wake s (battery ${cap}%)"
 		else
 			log "could not set wake alarm"
 		fi

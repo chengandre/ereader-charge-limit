@@ -187,7 +187,8 @@ snapshot() {
 			case ${f##*/} in
 			uevent | modalias) continue ;;
 			esac
-			v=$(head -c 100 "$f" 2>/dev/null | tr '\t\r\000' '   ')
+			# dd: BusyBox 1.17 (PW1 firmware 5.6.1.1) reads nothing with head -c.
+			v=$(dd if="$f" bs=100 count=1 2>/dev/null | tr '\t\r\000' '   ')
 			printf '%s\t%s\n' "$f" "$(printf %s "$v" | tr '\n' ' ')"
 		done
 	done < "$W/dirs"

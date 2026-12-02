@@ -48,6 +48,14 @@ done
 w=/sys/devices/system/wario_charger/wario_charger0
 [ -e "$w/mode" ] &&
 	echo "Charger: wario_charger0 (mode $(cat "$w/mode" 2>/dev/null), connected $(cat "$w/connected" 2>/dev/null))"
+# The MC13892's charger driver (Kindle Paperwhite 1st gen), on SPI, with
+# the battery in Lab126's yoshi_battery sysdev; "connected" only while
+# plugged in.
+a=/sys/devices/platform/aplite_charger.0
+if [ -e "$a/charging" ]; then
+	echo "Charger: aplite_charger.0 (charging $(cat "$a/charging" 2>/dev/null), connected $(cat "$a/connected" 2>/dev/null || echo 0))"
+	[ -d /sys/devices/system/yoshi_battery/yoshi_battery0 ] && echo "Battery: yoshi_battery0"
+fi
 bq=/sys/class/power_supply/bq256xx-charger
 if [ -e "$bq/charge_enabled" ]; then
 	model=$(cat "$bq/model_name" 2>/dev/null)
@@ -60,7 +68,7 @@ section "daemon"
 pid=$(cat /tmp/chargelimitd.lock/pid 2>/dev/null)
 if [ -n "$pid" ] && grep -q chargelimitd "/proc/$pid/cmdline" 2>/dev/null; then
 	echo "running: pid $pid, version $(cat /tmp/chargelimitd.lock/version 2>/dev/null)"
-	grep -E '^(State|SigBlk|SigIgn):' "/proc/$pid/status"
+	grep -e '^State:' -e '^SigBlk:' -e '^SigIgn:' "/proc/$pid/status"
 	echo "waiting in: $(cat "/proc/$pid/wchan" 2>/dev/null)"
 else
 	echo "not running"
@@ -69,7 +77,7 @@ fi
 section "device"
 device_info
 echo "kernel: $(uname -a)"
-grep -E '^(Hardware|Revision)' /proc/cpuinfo
+grep -e '^Hardware' -e '^Revision' /proc/cpuinfo
 
 section "i2c devices"
 for d in /sys/bus/i2c/devices/*; do
@@ -80,7 +88,8 @@ done
 echo "dev nodes: $(ls /dev/i2c-* 2>&1 | tr '\n' ' ')"
 
 # A directory's attributes, [w] if writable (from the mode: root passes
-# test -w). 4 KiB fits the BD7182x driver's register dump.
+# test -w). 4 KiB fits the BD7182x driver's register dump. dd, not head -c,
+# and grep -e, not -E, throughout: the PW1's BusyBox 1.17 has neither.
 attrs() {
 	for f in "$1"/*; do
 		[ -f "$f" ] || continue
@@ -88,7 +97,7 @@ attrs() {
 		??w*) w=" [w]" ;;
 		*) w= ;;
 		esac
-		echo "  ${f##*/}$w: $(head -c 4096 "$f" 2>/dev/null | tr '\n' ' ')"
+		echo "  ${f##*/}$w: $(dd if="$f" bs=4096 count=1 2>/dev/null | tr '\n' ' ')"
 	done
 }
 
@@ -103,6 +112,7 @@ done
 section "power supply devices"
 seen=
 for s in /sys/class/power_supply/*; do
+	[ -e "$s" ] || continue
 	d=$(readlink -f "$s/device") && [ -d "$d" ] || continue
 	case "$seen " in
 	*" $d "*) continue ;;
@@ -128,8 +138,8 @@ done
 section "drivers"
 echo "modules: $(cut -d' ' -f1 /proc/modules 2>/dev/null | tr '\n' ' ')"
 if [ -r /proc/config.gz ]; then
-	zcat /proc/config.gz | grep -E '=(y|m)$' |
-		grep -iE 'charg|batt|pmic|power|mfd_|regulator_|rtc_drv'
+	zcat /proc/config.gz | grep -e '=y$' -e '=m$' |
+		grep -i -e charg -e batt -e pmic -e power -e mfd_ -e regulator_ -e rtc_drv
 else
 	echo "(no /proc/config.gz)"
 fi
@@ -148,4 +158,4 @@ section "log"
 tail -n 50 /tmp/chargelimit.log 2>/dev/null
 
 section "kernel log (power related)"
-dmesg | grep -iE 'bd7|ricoh|pmic|charg|batt|power_supply' | tail -n 40
+dmesg | grep -i -e bd7 -e ricoh -e pmic -e charg -e batt -e power_supply | tail -n 40

@@ -4,7 +4,8 @@
  *
  *   chargectl status  key=value lines; exits 1 without a supported control
  *   chargectl on      allow charging (stock behaviour)
- *   chargectl off     stop charging; the reader runs from USB
+ *   chargectl off     stop charging; the reader runs from USB (from its
+ *                     battery with aplite)
  *
  * Methods:
  *   bq256xx   the separate TI charger's "charge_enabled" file (Kindle Scribe)
@@ -12,8 +13,17 @@
  *             bd71827-power, on Kobos and Kindles)
  *   wario     the MAX77696 charger's controls in Lab126's sysdev (Kindle
  *             Paperwhite 7th gen; drivers/power/max77696-charger.c)
+ *   aplite    Lab126's MC13892 charger driver's "charging" file (Kindle
+ *             Paperwhite 1st gen; arch/arm/mach-mx5/aplite_charger.c)
  *   register  a known PMIC's charge-enable bit over I2C, when there's no
  *             "charging" file or writing it didn't take
+ *
+ * Freescale MC13892 (on SPI, so no register method), Lab126's
+ * aplite_charger: "charging" 0 sets the charge current to 0, and the reader
+ * runs from its battery; 1 sets it back. Plugging in and booting set the
+ * current again whatever was written. "connected" exists only while a
+ * charger is in. There's no power_supply: the battery is Lab126's
+ * yoshi_battery sysdev (capacity printed with "%", mV, mA).
  *
  * Maxim MAX77696, CHG_CNFG_00 MODE as the "mode" file shows it:
  *   5 DC-DC buck + charger (normal), 4 buck only, 0 both off.
@@ -58,6 +68,8 @@
 #define WARIO "/sys/devices/system/wario_charger/wario_charger0"
 #define WARIO_MODE_ON "5"
 #define WARIO_MODE_OFF "4"
+#define APLITE "/sys/devices/platform/aplite_charger.0"
+#define YOSHI "/sys/devices/system/yoshi_battery/yoshi_battery0"
 
 #define RETRIES 20
 #define RETRY_DELAY_US 50000
@@ -88,6 +100,11 @@ static int plugged;		/* another power_supply online, or MAX77696 connected */
 static int milli_units;		/* the battery reports mV and mA, not uV and uA */
 static int bq256xx;		/* the separate TI charger supplies the battery */
 static int wario;		/* the MAX77696 charger's sysdev is there */
+static int aplite;		/* the MC13892 charger driver and yoshi_battery */
+/* The battery's capacity, voltage and current files. */
+static const char *capacity_file = "capacity";
+static const char *voltage_file = "voltage_now";
+static const char *current_file = "current_now";
 
 static uint8_t reg_banksel = REG_BANKSEL;
 
@@ -205,12 +222,33 @@ static void find_wario(void)
 		plugged = strcmp(val, "1") == 0;
 }
 
+/* Without a power_supply battery. The driver's "charging" file then works
+ * like the sysfs method's: read back while plugged in, unknown unplugged. */
+static void find_aplite(void)
+{
+	char val[8];
+
+	if (battery[0] || access(APLITE "/charging", F_OK) != 0 ||
+	    access(YOSHI "/battery_capacity", F_OK) != 0)
+		return;
+	aplite = 1;
+	snprintf(battery, sizeof(battery), "%s", YOSHI);
+	snprintf(charging_attr, sizeof(charging_attr), "%s", APLITE "/charging");
+	capacity_file = "battery_capacity";
+	voltage_file = "battery_voltage";
+	current_file = "battery_current";
+	milli_units = 1;
+	plugged = read_line(APLITE "/connected", val, sizeof(val)) == 0 && strcmp(val, "1") == 0;
+}
+
 static const char *method(void)
 {
 	if (!battery[0])
 		return "none";
 	if (bq256xx)
 		return "bq256xx";
+	if (aplite)
+		return "aplite";
 	if (charging_attr[0])
 		return "sysfs";
 	if (wario)
@@ -444,14 +482,15 @@ static int print_status(void)
 	printf("battery=%s\n", battery);
 	printf("plugged=%d\n", plugged);
 	if (battery[0]) {
-		snprintf(path, sizeof(path), "%s/capacity", battery);
+		/* As a number: yoshi_battery prints "37%". */
+		snprintf(path, sizeof(path), "%s/%s", battery, capacity_file);
 		if (read_line(path, val, sizeof(val)) == 0)
-			printf("capacity=%s\n", val);
-		snprintf(path, sizeof(path), "%s/voltage_now", battery);
+			printf("capacity=%ld\n", strtol(val, NULL, 10));
+		snprintf(path, sizeof(path), "%s/%s", battery, voltage_file);
 		if (read_line(path, val, sizeof(val)) == 0)
 			print_micro("voltage_uv", val);
 		/* Negative while discharging. current_avg lags by minutes. */
-		snprintf(path, sizeof(path), "%s/current_now", battery);
+		snprintf(path, sizeof(path), "%s/%s", battery, current_file);
 		if (read_line(path, val, sizeof(val)) == 0)
 			print_micro("current_ua", val);
 	}
@@ -495,6 +534,7 @@ int main(int argc, char **argv)
 	/* With a separate charger, the ROHM charge bit cannot stop charging. */
 	if (!bq256xx) {
 		find_wario();
+		find_aplite();
 		open_pmic();
 	}
 

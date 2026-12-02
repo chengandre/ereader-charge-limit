@@ -28,7 +28,7 @@ device_info() {
 	echo "kindle firmware: $(cat /etc/prettyversion.txt 2>/dev/null)"
 	echo "jailbreak: $(ls /var/local/kmc 2>/dev/null | tr '\n' ' ')"
 	for v in /var/local/kmc/*version* /var/local/kmc/*/*version*; do
-		[ -f "$v" ] && echo "$v: $(head -c 80 "$v" | tr '\n' ' ')"
+		[ -f "$v" ] && echo "$v: $(dd if="$v" bs=80 count=1 2>/dev/null | tr '\n' ' ')"
 	done
 	echo "scriptlet runner: $(ls -l /var/local/kmc/bin/sh_integration_launcher 2>&1)"
 }
