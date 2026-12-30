@@ -115,10 +115,11 @@ tap() {
 	echo "After each step, tap Charge diagnostics again to see the next one."
 }
 
-# The battery's power_supply folder.
+# The battery's power_supply folder. A supply of type Battery without a
+# capacity isn't one (the Kindle Scribe's bq256xx-battery).
 find_battery() {
 	for s in /sys/class/power_supply/*; do
-		[ "$(cat "$s/type" 2>/dev/null)" = Battery ] && echo "$s" && return
+		[ "$(cat "$s/type" 2>/dev/null)" = Battery ] && [ -e "$s/capacity" ] && echo "$s" && return
 	done
 }
 

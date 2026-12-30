@@ -14,9 +14,14 @@ apply() {
 	refresh_menu
 }
 
-# Battery power in watts from voltage (uV) and current (uA), as "0.48".
+# ", using 0.48 W$1": the battery's power from its voltage (uV) and current
+# (uA). Nothing on a reader that doesn't report the current (Ricoh).
+using() {
+	[ -n "$current_ua" ] && echo ", using $(watts) W$1"
+}
+
 watts() {
-	mw=$(((${voltage_uv:-0} / 1000) * (${current_ua:-0} / 1000) / 1000))
+	mw=$(((${voltage_uv:-0} / 1000) * (current_ua / 1000) / 1000))
 	[ "$mw" -lt 0 ] && mw=$((-mw))
 	printf '%d.%02d' $((mw / 1000)) $((mw % 1000 / 10))
 }
@@ -48,7 +53,7 @@ status() {
 	# The driver's status, as the battery icon shows it: the current lags.
 	bat_status=$(cat "$battery/status" 2>/dev/null)
 	if [ "$plugged" = 0 ]; then
-		echo "Battery $capacity%, not plugged in, using $(watts) W."
+		echo "Battery $capacity%, not plugged in$(using)."
 	elif [ "$charging_enabled" = 0 ]; then
 		echo "Battery $capacity%, plugged in, holding: the charger powers the reader."
 	elif [ "$bat_status" = Full ]; then
@@ -59,7 +64,7 @@ status() {
 		# Just switched on: the current hasn't turned positive yet.
 		echo "Battery $capacity%, plugged in, charging."
 	else
-		echo "Battery $capacity%, plugged in, not charging, using $(watts) W from the battery."
+		echo "Battery $capacity%, plugged in, not charging$(using " from the battery")."
 	fi
 }
 
