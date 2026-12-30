@@ -71,11 +71,14 @@ struct pmic {
 	uint8_t state_reg;	/* charge state = reg & state_mask */
 	uint8_t state_mask;
 	int banked;
+	/* the driver's current_now is the current; the Ricoh's is the remaining
+	 * charge in mAh */
+	int has_current;
 };
 
 static const struct pmic pmics[] = {
-	{ "bd71828", 0x6F, 0x01, 0x68, 0x01, 0x65, 0x7F, 0 },
-	{ "ricoh619", 0xB3, 0x03, 0xBD, 0xC0, 0xBD, 0x1F, 1 },
+	{ "bd71828", 0x6F, 0x01, 0x68, 0x01, 0x65, 0x7F, 0, 1 },
+	{ "ricoh619", 0xB3, 0x03, 0xBD, 0xC0, 0xBD, 0x1F, 1, 0 },
 };
 
 static const struct pmic *pmic;	/* NULL if no known PMIC */
@@ -157,7 +160,10 @@ static int read_line(const char *path, char *buf, size_t size)
 
 /*
  * A battery with a "charging" file wins over one without (a Sage PowerCover
- * adds its own). Any other supply online means the reader is plugged in.
+ * adds its own). The Ricoh Sage also has a "charger" supply of type Battery
+ * without a capacity: not a battery. Any other supply online means the
+ * reader is plugged in; "online" can be the charger's type instead of 1 (on
+ * the Ricoh Sage 2 is a computer, 3 a wall charger).
  */
 static void find_supplies(void)
 {
@@ -176,10 +182,13 @@ static void find_supplies(void)
 			continue;
 		if (strcmp(val, "Battery") != 0) {
 			snprintf(path, sizeof(path), SUPPLIES "/%s/online", de->d_name);
-			if (read_line(path, val, sizeof(val)) == 0 && strcmp(val, "1") == 0)
+			if (read_line(path, val, sizeof(val)) == 0 && strtol(val, NULL, 10) > 0)
 				plugged = 1;
 			continue;
 		}
+		snprintf(path, sizeof(path), SUPPLIES "/%s/capacity", de->d_name);
+		if (access(path, F_OK) != 0)
+			continue;
 		snprintf(path, sizeof(path), SUPPLIES "/%s/charging", de->d_name);
 		if (access(path, F_OK) == 0 && !charging_attr[0]) {
 			snprintf(battery, sizeof(battery), SUPPLIES "/%s", de->d_name);
@@ -432,7 +441,7 @@ static void print_micro(const char *key, const char *val)
 /*
  * method, pmic, battery, plugged, capacity, voltage_uv, current_ua,
  * charging_enabled; ctl, pmic_plugged and charge_state with a known PMIC;
- * charger_mode with the wario method.
+ * charger_mode with the wario method. No current_ua on the Ricoh.
  */
 static int print_status(void)
 {
@@ -452,7 +461,7 @@ static int print_status(void)
 			print_micro("voltage_uv", val);
 		/* Negative while discharging. current_avg lags by minutes. */
 		snprintf(path, sizeof(path), "%s/current_now", battery);
-		if (read_line(path, val, sizeof(val)) == 0)
+		if ((!pmic || pmic->has_current) && read_line(path, val, sizeof(val)) == 0)
 			print_micro("current_ua", val);
 	}
 	if (bq256xx) {
