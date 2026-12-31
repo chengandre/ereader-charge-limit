@@ -118,6 +118,36 @@ Eject the Kindle and open **Charge Limit** from the library. The app opens and s
 
 Charge Limit then adds a `chargelimit/` folder at the top of the storage, with the settings file and the [diagnostics report](#reporting-a-problem).
 
+### KOReader plugin (optional)
+
+`chargelimit.koplugin` is an optional menu for KOReader that lets you check status and adjust Charge Limit settings without exiting KOReader. It uses the same background program and settings as the rest of Charge Limit, so Charge Limit must already be installed on your Kobo or Kindle first (using the steps above).
+
+#### Installing
+
+1. Unzip `charge-limit-<version>-koreader.zip`. It contains `chargelimit.koplugin/`.
+2. Connect the reader over USB and copy `chargelimit.koplugin/` into KOReader's `plugins/` folder:
+   - **Kobo:** `.adds/koreader/plugins/chargelimit.koplugin/`
+   - **Kindle:** `koreader/plugins/chargelimit.koplugin/`
+3. Eject and restart KOReader.
+
+#### Menus and gestures
+
+Open **Tools → Charge Limit**:
+
+| Item | What it does |
+|---|---|
+| **Charge status** | Shows the current limit settings, battery level, plugged-in state, and charging power |
+| **Limit** | Submenu to pick **Off (charge to 100%)**, **70%**, **80%**, or **90%** |
+| **On at restart** | Toggles whether the limit turns on automatically after every restart |
+| **Full charge once** | Charges to 100% until you next unplug, then restores the limit (only enabled when the limit is on) |
+| **Charge activity** | Shows the most recent charging events |
+| **Charge diagnostics** | Shows the power chip and driver, and saves `chargelimit/diagnostics.log` |
+
+Two actions are also available in **Gesture Manager**:
+
+- **Charge Limit: show status**: opens the same status viewer as **Charge status**.
+- **Charge Limit: toggle on/off**: turns the charge limit on or off and shows a short confirmation message.
+
 ---
 
 ## Usage

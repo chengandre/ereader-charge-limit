@@ -17,7 +17,11 @@ sh platforms/kindle/package.sh
 # The downloads, one folder per reader (CI zips them):
 #   build/dist/charge-limit-<version>-kobo/KoboRoot.tgz
 #   build/dist/charge-limit-<version>-kindle/{documents,extensions}/
-mkdir -p "build/dist/charge-limit-$version-kobo"
+#   build/dist/charge-limit-<version>-koreader/chargelimit.koplugin/
+mkdir -p "build/dist/charge-limit-$version-kobo" \
+	"build/dist/charge-limit-$version-koreader/chargelimit.koplugin"
 cp build/KoboRoot.tgz "build/dist/charge-limit-$version-kobo/"
 cp -R build/kindle "build/dist/charge-limit-$version-kindle"
+cp platforms/koreader/chargelimit.koplugin/* \
+	"build/dist/charge-limit-$version-koreader/chargelimit.koplugin/"
 echo "Built build/dist/"

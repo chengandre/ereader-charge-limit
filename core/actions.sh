@@ -152,6 +152,7 @@ labels)
 	echo "limit_value=$LIMIT"
 	echo "enabled_value=$ENABLED"
 	echo "start_value=$START"
+	echo "full_value=$FULL_CHARGE"
 	for key in toggle limit start full; do
 		echo "$key=$(label "$key")"
 	done

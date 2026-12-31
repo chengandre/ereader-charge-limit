@@ -76,6 +76,12 @@ jobs:
           path: build/dist/charge-limit-${{ env.VERSION }}-kindle/
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: charge-limit-${{ env.VERSION }}-koreader
+          path: build/dist/charge-limit-${{ env.VERSION }}-koreader/
+          if-no-files-found: error
+
   release:
     needs: build
     if: needs.build.outputs.is_release == 'true'
